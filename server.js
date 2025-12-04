@@ -11,6 +11,7 @@ app.use(cors());
 app.use(morgan("tiny"));
 app.use(express.static(path.join(__dirname, "public")));
 
+// Proxy route with HTML rewriting
 app.get("/proxy", async (req, res) => {
   const targetUrl = req.query.url;
   if (!targetUrl) return res.status(400).send("Missing ?url= parameter");
@@ -28,15 +29,34 @@ app.get("/proxy", async (req, res) => {
 
     const contentType = response.headers.get("content-type") || "";
 
-    // Strip iframe-blocking headers
+    // Remove iframe-blocking headers
     res.set("Content-Security-Policy", "");
     res.set("X-Frame-Options", "");
 
     if (contentType.includes("text/html")) {
-      const body = await response.text();
+      let body = await response.text();
+
+      // Rewrite all links, forms, and src attributes to go through the proxy
+      body = body.replace(/(href|src|action)=["']([^"']+)["']/gi, (match, attr, url) => {
+        // Ignore absolute URLs starting with http(s)
+        if (/^(https?:)?\/\//i.test(url)) {
+          return match; // leave absolute URLs as is
+        }
+
+        // Convert relative URLs to absolute using targetUrl
+        let absoluteUrl;
+        try {
+          absoluteUrl = new URL(url, targetUrl).toString();
+        } catch {
+          absoluteUrl = url;
+        }
+
+        return `${attr}="/proxy?url=${encodeURIComponent(absoluteUrl)}"`;
+      });
+
       res.send(body);
     } else {
-      // Stream other assets (images, scripts, etc.)
+      // Non-HTML assets (images, JS, CSS)
       const buffer = await response.buffer();
       res.set("Content-Type", contentType);
       res.send(buffer);
@@ -48,5 +68,5 @@ app.get("/proxy", async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Game proxy running at http://localhost:${PORT}`);
+  console.log(`Mini arcade proxy running at http://localhost:${PORT}`);
 });

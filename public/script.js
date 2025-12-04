@@ -2,7 +2,7 @@ const btn = document.getElementById('loadBtn');
 const input = document.getElementById('urlInput');
 const iframe = document.getElementById('siteFrame');
 const warning = document.getElementById('warning');
-const gameButtons = document.querySelectorAll('.game-btn');
+const gameCards = document.querySelectorAll('.game-card');
 
 function loadURL(url) {
   warning.classList.add('hidden');
@@ -26,9 +26,9 @@ btn.addEventListener('click', () => {
   loadURL(url);
 });
 
-gameButtons.forEach(button => {
-  button.addEventListener('click', () => {
-    const url = button.dataset.url;
+gameCards.forEach(card => {
+  card.addEventListener('click', () => {
+    const url = card.dataset.url;
     loadURL(url);
   });
 });
