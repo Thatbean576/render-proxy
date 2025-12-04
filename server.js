@@ -11,10 +11,18 @@ app.use(cors());
 app.use(morgan("tiny"));
 app.use(express.static(path.join(__dirname, "public")));
 
-// Proxy route with HTML rewriting
-app.get("/proxy", async (req, res) => {
-  const targetUrl = req.query.url;
-  if (!targetUrl) return res.status(400).send("Missing ?url= parameter");
+// Catch-all proxy route for /proxy and /proxy/*
+app.get("/proxy/*", async (req, res) => {
+  // Extract the encoded URL from the path
+  const encodedUrl = req.params[0]; // after /proxy/
+  if (!encodedUrl) return res.status(400).send("Missing URL to proxy");
+
+  let targetUrl;
+  try {
+    targetUrl = decodeURIComponent(encodedUrl);
+  } catch (err) {
+    return res.status(400).send("Invalid encoded URL");
+  }
 
   console.log("Fetching URL:", targetUrl);
 
@@ -36,14 +44,11 @@ app.get("/proxy", async (req, res) => {
     if (contentType.includes("text/html")) {
       let body = await response.text();
 
-      // Rewrite all links, forms, and src attributes to go through the proxy
+      // Rewrite all href, src, and action attributes to go through the proxy
       body = body.replace(/(href|src|action)=["']([^"']+)["']/gi, (match, attr, url) => {
-        // Ignore absolute URLs starting with http(s)
-        if (/^(https?:)?\/\//i.test(url)) {
-          return match; // leave absolute URLs as is
-        }
+        // Skip absolute URLs starting with http/https
+        if (/^(https?:)?\/\//i.test(url)) return match;
 
-        // Convert relative URLs to absolute using targetUrl
         let absoluteUrl;
         try {
           absoluteUrl = new URL(url, targetUrl).toString();
@@ -51,12 +56,52 @@ app.get("/proxy", async (req, res) => {
           absoluteUrl = url;
         }
 
-        return `${attr}="/proxy?url=${encodeURIComponent(absoluteUrl)}"`;
+        return `${attr}="/proxy/${encodeURIComponent(absoluteUrl)}"`;
       });
 
+      // Inject script to rewrite fetch/XHR requests
+      const injector = `
+      <script>
+        (function(){
+          const proxyPrefix = "/proxy/";
+          const origin = "${targetUrl}";
+
+          // Override fetch
+          const origFetch = window.fetch;
+          window.fetch = function(input, init){
+            try{
+              let url = typeof input === "string" ? input : input.url;
+              if(!/^\\s*(https?:|data:|blob:|javascript:)/i.test(url)){
+                const abs = new URL(url, origin).toString();
+                if(typeof input === "string") return origFetch(proxyPrefix + encodeURIComponent(abs), init);
+                else {
+                  const newReq = new Request(proxyPrefix + encodeURIComponent(abs), input);
+                  return origFetch(newReq, init);
+                }
+              }
+            }catch(e){}
+            return origFetch(input, init);
+          };
+
+          // Override XHR open
+          const XHR = window.XMLHttpRequest;
+          const origOpen = XHR.prototype.open;
+          XHR.prototype.open = function(method, url){
+            try{
+              if(!/^\\s*(https?:|data:|blob:|javascript:)/i.test(url)){
+                const abs = new URL(url, origin).toString();
+                arguments[1] = proxyPrefix + encodeURIComponent(abs);
+              }
+            }catch(e){}
+            return origOpen.apply(this, arguments);
+          };
+        })();
+      </script>
+      `;
+
+      body = body.replace("</head>", injector + "</head>");
       res.send(body);
     } else {
-      // Non-HTML assets (images, JS, CSS)
       const buffer = await response.buffer();
       res.set("Content-Type", contentType);
       res.send(buffer);
@@ -67,6 +112,13 @@ app.get("/proxy", async (req, res) => {
   }
 });
 
+// Optional: redirect /proxy?url=... to /proxy/<encoded-url>
+app.get("/proxy", (req, res) => {
+  const target = req.query.url;
+  if (!target) return res.status(400).send("Missing ?url parameter");
+  res.redirect("/proxy/" + encodeURIComponent(target));
+});
+
 app.listen(PORT, () => {
-  console.log(`Mini arcade proxy running at http://localhost:${PORT}`);
+  console.log(`Proxy running at http://localhost:${PORT}`);
 });

@@ -13,6 +13,9 @@
   <div class="input-box">
     <input type="text" id="urlInput" placeholder="Enter a website URL" />
     <button id="loadBtn">Go</button>
+
+    <!-- ⭐ Fullscreen button -->
+    <button id="fullscreenBtn" class="fullscreen-btn">Fullscreen</button>
   </div>
 
   <div class="games-menu">
@@ -27,10 +30,33 @@
   <div id="warning" class="hidden">⚠️ This website cannot be displayed.</div>
 
   <div class="iframe-container">
-    <iframe id="siteFrame" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+    <!-- ⭐ Fullscreen permissions added -->
+    <iframe 
+      id="siteFrame" 
+      sandbox="allow-scripts allow-forms allow-same-origin"
+      allow="fullscreen"
+      allowfullscreen
+    ></iframe>
   </div>
 </div>
 
 <script src="script.js"></script>
+
+<!-- ⭐ Fullscreen script -->
+<script>
+    const iframe = document.getElementById("siteFrame");
+    const fsBtn = document.getElementById("fullscreenBtn");
+
+    fsBtn.addEventListener("click", () => {
+        if (iframe.requestFullscreen) {
+            iframe.requestFullscreen();
+        } else if (iframe.webkitRequestFullscreen) {
+            iframe.webkitRequestFullscreen();
+        } else if (iframe.msRequestFullscreen) {
+            iframe.msRequestFullscreen();
+        }
+    });
+</script>
+
 </body>
 </html>
