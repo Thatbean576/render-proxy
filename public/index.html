@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bean Proxy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+  <h1>Bean Proxy</h1>
+
+  <div class="input-box">
+    <input type="text" id="urlInput" placeholder="Enter a website URL" />
+    <button id="loadBtn">Go</button>
+  </div>
+
+  <div class="games-menu">
+    <button class="game-btn" data-url="https://chromedino.com/">Chrome Dino</button>
+    <button class="game-btn" data-url="https://hextris.github.io/">Hextris</button>
+    <button class="game-btn" data-url="https://gabrielecirulli.github.io/2048/">2048</button>
+    <button class="game-btn" data-url="https://playsnake.org/">Snake</button>
+    <button class="game-btn" data-url="https://flappybird.io/">Flappy Bird</button>
+    <button class="game-btn" data-url="https://playtictactoe.org/">Tic Tac Toe</button>
+  </div>
+
+  <div id="warning" class="hidden">⚠️ This website cannot be displayed.</div>
+
+  <div class="iframe-container">
+    <iframe id="siteFrame" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
